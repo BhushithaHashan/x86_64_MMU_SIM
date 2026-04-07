@@ -14,6 +14,8 @@
 #define P_RW      (1ULL << 1)
 #define P_USER    (1ULL << 2)
 
+#define INDEX_MASK 0x1FF
+
 typedef uint64_t PTE_T;
 typedef struct 
 {
@@ -27,4 +29,20 @@ PageTable* allocate_phys_page() {
         return NULL; 
     }
     return (PageTable*)page;
+}
+
+uint64_t get_l4_index(uint64_t vaddr){
+    return vaddr >> 39 & INDEX_MASK;
+}
+uint64_t get_l3_index(uint64_t vaddr){
+    return vaddr >> 30 & INDEX_MASK;
+}
+uint64_t get_l2_index(uint64_t vaddr){
+    return vaddr >> 21 & INDEX_MASK;
+}
+uint64_t get_l1_index(uint64_t vaddr){
+    return vaddr >> 12 & INDEX_MASK;
+}
+int main(){
+
 }
