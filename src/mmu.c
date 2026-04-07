@@ -1,0 +1,14 @@
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/syscall.h>
+#include <sys/mman.h>
+#include <stdint.h>
+
+// x86_64 Paging Constants
+#define ENTRIES 512
+#define PAGE_SIZE 4096
+
+// PTE Flags (The "Metadata" bits 0-2)
+#define P_PRESENT (1ULL << 0)
+#define P_RW      (1ULL << 1)
+#define P_USER    (1ULL << 2)
