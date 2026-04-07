@@ -13,7 +13,7 @@
 #define P_PRESENT (1ULL << 0)
 #define P_RW      (1ULL << 1)
 #define P_USER    (1ULL << 2)
-
+#define P_NO_EXEC (1ULL << 63)
 #define INDEX_MASK 0x1FF
 
 typedef uint64_t PTE_T;
@@ -22,7 +22,7 @@ typedef struct
     PTE_T entries[ENTRIES];
 }PageTable;
 
-PageTable* allocate_phys_page() {
+static PageTable* allocate_phys_page() {
     void* page = (void*)syscall(SYS_mmap, NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
     
     if (page == (void*)-1) {
@@ -43,20 +43,28 @@ uint64_t get_l2_index(uint64_t vaddr){
 uint64_t get_l1_index(uint64_t vaddr){
     return vaddr >> 12 & INDEX_MASK;
 }
-void init_page_table(PageTable **p[4]){
-    for (size_t i = 0; i < 4; i++)
-    {
-        *p[i] = allocate_phys_page();
-    }
+void init_page_table(PageTable **p){
+    *p = allocate_phys_page();
     
+}
+uintptr_t get_pointer_masked(PageTable *ptr){
+    return (uintptr_t)ptr | P_NO_EXEC | P_PRESENT;
+}
+PageTable * page_entry_to_ptr(uintptr_t pte){
+    return (PageTable *)(pte & 0x000FFFFFFFFFF000ULL);
 }
 int main(){
 
-
-    PageTable *l4,*l3,*l2,*l1;
-    PageTable **pt[] = {&l4,&l3,&l2,&l1};
-    init_page_table(pt);
-    
-
+    uint64_t vaddress = 0x00007FFFFFFFF000;
+    PageTable *l4;
+    init_page_table(&l4);
+    uint64_t l4_index = get_l4_index(vaddress);
+    printf("%ld\n",l4_index);
+    printf("%p\n",l4);
+    PageTable *l3;
+    init_page_table(&l3);
+    uintptr_t masked_l3_table_entry = get_pointer_masked(l3);
+    printf("%ld\n",get_pointer_masked(l3));
+    l4->entries[l4_index] = masked_l3_table_entry;
 
 }
