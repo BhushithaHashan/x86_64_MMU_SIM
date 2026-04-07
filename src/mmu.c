@@ -12,3 +12,9 @@
 #define P_PRESENT (1ULL << 0)
 #define P_RW      (1ULL << 1)
 #define P_USER    (1ULL << 2)
+
+typedef uint64_t PTE_T;
+typedef struct 
+{
+    PTE_T entries[ENTRIES];
+}PageTable;
