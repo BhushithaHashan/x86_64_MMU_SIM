@@ -43,6 +43,20 @@ uint64_t get_l2_index(uint64_t vaddr){
 uint64_t get_l1_index(uint64_t vaddr){
     return vaddr >> 12 & INDEX_MASK;
 }
+void init_page_table(PageTable **p[4]){
+    for (size_t i = 0; i < 4; i++)
+    {
+        *p[i] = allocate_phys_page();
+    }
+    
+}
 int main(){
+
+
+    PageTable *l4,*l3,*l2,*l1;
+    PageTable **pt[] = {&l4,&l3,&l2,&l1};
+    init_page_table(pt);
+    
+
 
 }
