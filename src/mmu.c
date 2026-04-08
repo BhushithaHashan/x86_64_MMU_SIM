@@ -17,6 +17,7 @@
 #define INDEX_MASK 0x1FF
 
 typedef uint64_t PTE_T;
+
 typedef struct 
 {
     PTE_T entries[ENTRIES];
@@ -53,18 +54,58 @@ uintptr_t get_pointer_masked(PageTable *ptr){
 PageTable * page_entry_to_ptr(uintptr_t pte){
     return (PageTable *)(pte & 0x000FFFFFFFFFF000ULL);
 }
-int main(){
+uint64_t fill_entry(PageTable *pte_layer,uint64_t index){
+    uintptr_t entry = pte_layer->entries[index];
+    if (!(entry & 0x000000000000001ULL))
+    {
+        PageTable *tbl;
+        init_page_table(&tbl);
+        entry = get_pointer_masked(tbl);
+        pte_layer->entries[index] = entry;
+        return entry;
+    }
+    return entry;
+    
+}
+void *assign_mem_page(){
+    void *page = (void *)syscall(SYS_mmap,NULL,4096,PROT_READ|PROT_WRITE,MAP_ANONYMOUS|MAP_PRIVATE,-1,0);
+    return page;
+}
+uintptr_t add_entry(uint64_t vaddr,PageTable *pte_base){
+    uint64_t l4_index = get_l4_index(vaddr);
+    uint64_t l3_entry = fill_entry(pte_base,l4_index);
+    PageTable *l3_addr = page_entry_to_ptr(pte_base->entries[l4_index]);
+    uint64_t l3_index = get_l3_index(vaddr);
+    uintptr_t l2_entry = fill_entry(l3_addr,l3_index);
+    PageTable *l2_addr = page_entry_to_ptr(l3_addr->entries[l3_index]);
+    uint64_t l2_index = get_l2_index(vaddr);
+    uintptr_t l1_entry = fill_entry(l2_addr,l2_index);
+    PageTable *l1_addr = page_entry_to_ptr(l1_entry);
+    uint64_t l1_index = get_l1_index(vaddr);
+    uintptr_t page_addr = assign_mem_page();
+    l1_addr->entries[l1_index] = get_pointer_masked((PageTable *)page_addr);
+    return page_addr;
+}
+int main() {
+    // 1. Initialize the Root of the World (L4)
+    PageTable *l4_root;
+    init_page_table(&l4_root);
+    printf("L4 Root allocated at: %p\n", (void*)l4_root);
 
-    uint64_t vaddress = 0x00007FFFFFFFF000;
-    PageTable *l4;
-    init_page_table(&l4);
-    uint64_t l4_index = get_l4_index(vaddress);
-    printf("%ld\n",l4_index);
-    PageTable *l3;
-    init_page_table(&l3);
-    printf("%p\n",l3);
-    uintptr_t masked_l3_table_entry = get_pointer_masked(l3);
-    l4->entries[l4_index] = masked_l3_table_entry;
-    printf("%p\n",page_entry_to_ptr(l4->entries[l4_index]));
+    // 2. Pick a "User" Virtual Address
+    uint64_t vaddr = 0x00007FFFFFFFF000;
 
+    // 3. Map it!
+    uintptr_t phys_page = add_entry(vaddr, l4_root);
+    printf("Mapped Virtual 0x%lx to Physical %p\n", vaddr, (void*)phys_page);
+
+    // 4. Verify by writing to the page
+    char *data = (char *)phys_page;
+    data[0] = 'H';
+    data[1] = 'I';
+    data[2] = '\0';
+
+    printf("Data stored in mapped page: %s\n", data);
+
+    return 0;
 }
