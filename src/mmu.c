@@ -60,11 +60,11 @@ int main(){
     init_page_table(&l4);
     uint64_t l4_index = get_l4_index(vaddress);
     printf("%ld\n",l4_index);
-    printf("%p\n",l4);
     PageTable *l3;
     init_page_table(&l3);
+    printf("%p\n",l3);
     uintptr_t masked_l3_table_entry = get_pointer_masked(l3);
-    printf("%ld\n",get_pointer_masked(l3));
     l4->entries[l4_index] = masked_l3_table_entry;
+    printf("%p\n",page_entry_to_ptr(l4->entries[l4_index]));
 
 }
