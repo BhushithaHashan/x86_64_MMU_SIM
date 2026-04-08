@@ -54,8 +54,8 @@ uintptr_t get_pointer_masked(PageTable *ptr){
 PageTable * page_entry_to_ptr(uintptr_t pte){
     return (PageTable *)(pte & 0x000FFFFFFFFFF000ULL);
 }
-uint64_t fill_entry(PageTable *pte_layer,uint64_t index){
-    uintptr_t entry = pte_layer->entries[index];
+PTE_T fill_entry(PageTable *pte_layer,uint64_t index){
+    PTE_T entry = pte_layer->entries[index];
     if (!(entry & 0x000000000000001ULL))
     {
         PageTable *tbl;
@@ -73,18 +73,44 @@ void *assign_mem_page(){
 }
 uintptr_t add_entry(uint64_t vaddr,PageTable *pte_base){
     uint64_t l4_index = get_l4_index(vaddr);
-    uint64_t l3_entry = fill_entry(pte_base,l4_index);
+    PTE_T l3_entry = fill_entry(pte_base,l4_index);
     PageTable *l3_addr = page_entry_to_ptr(pte_base->entries[l4_index]);
     uint64_t l3_index = get_l3_index(vaddr);
-    uintptr_t l2_entry = fill_entry(l3_addr,l3_index);
+    PTE_T l2_entry = fill_entry(l3_addr,l3_index);
     PageTable *l2_addr = page_entry_to_ptr(l3_addr->entries[l3_index]);
     uint64_t l2_index = get_l2_index(vaddr);
-    uintptr_t l1_entry = fill_entry(l2_addr,l2_index);
+    PTE_T l1_entry = fill_entry(l2_addr,l2_index);
     PageTable *l1_addr = page_entry_to_ptr(l1_entry);
     uint64_t l1_index = get_l1_index(vaddr);
     uintptr_t page_addr = assign_mem_page();
     l1_addr->entries[l1_index] = get_pointer_masked((PageTable *)page_addr);
     return page_addr;
+}
+void* translate_vaddr(PageTable *pml4, uint64_t vaddr) {
+    // 1. Get the L4 Entry
+    PTE_T l4_entry = pml4->entries[get_l4_index(vaddr)];
+    if (!(l4_entry & P_PRESENT)) return NULL;
+
+    // 2. Move to L3
+    PageTable *l3 = page_entry_to_ptr(l4_entry);
+    PTE_T l3_entry = l3->entries[get_l3_index(vaddr)];
+    if (!(l3_entry & P_PRESENT)) return NULL;
+
+    // 3. Move to L2
+    PageTable *l2 = page_entry_to_ptr(l3_entry);
+    PTE_T l2_entry = l2->entries[get_l2_index(vaddr)];
+    if (!(l2_entry & P_PRESENT)) return NULL;
+
+    // 4. Move to L1
+    PageTable *l1 = page_entry_to_ptr(l2_entry);
+    PTE_T l1_entry = l1->entries[get_l1_index(vaddr)];
+    if (!(l1_entry & P_PRESENT)) return NULL;
+
+    // 5. Final Stop: Get the Physical Page + Offset
+    uintptr_t phys_frame = (uintptr_t)page_entry_to_ptr(l1_entry);
+    uint16_t offset = vaddr & 0xFFF; // The Bottom 12 bits
+
+    return (void*)(phys_frame + offset);
 }
 int main() {
     // 1. Initialize the Root of the World (L4)
