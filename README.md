@@ -68,7 +68,29 @@ So the 12 offset bits look like a simple number from `0x000` to `0xFFF`.
 The “left corner” (bits 48‑63) are **all zeros** for most normal addresses – those 2 leftover bytes are simply ignored.
 
 ---
+### The 64-Bit Breakdown
 
+| Range | Size | Purpose | Logic |
+| :--- | :--- | :--- | :--- |
+| **Bits 52–63** | **12 Bits** | **The "Left Corner"** | Contains the **NX (No-Execute)** bit and 11 bits for the OS to play with (like Swap info). |
+| **Bits 12–51** | **40 Bits** | **The "Meat"** | This is the **Physical Frame Number**. It’s the address of the next table or data page. |
+| **Bits 0–11** | **12 Bits** | **The "Right Corner"** | Contains the **Hardware Flags** (Present, Read/Write, User/Supervisor, etc.). |
+
+
+### Why the math is "Perfect"
+You noticed that $40 + 12 + 12 = 64$. 
+
+1.  **The Middle (40 bits):** Since we always point to 4KB aligned pages, we don't need to store the bottom 12 bits of the address (they are always zero). So, those 40 bits actually represent a **52-bit physical address space** ($40 + 12 = 52$). 
+2.  **The Right (12 bits):** Because those bottom 12 address bits were "useless zeros," we reclaimed that space for **Permissions**.
+3.  **The Left (12 bits):** We used the remaining top space for **Security (NX)** and **OS Tracking**.
+
+### The "Ghost" Bits
+When the CPU hardware actually uses that 40-bit "Meat" to find a page in your RAM, it internally does this:
+* It takes the **40 bits**.
+* It appends **twelve 0s** to the right.
+* It appends **twelve 0s** to the left.
+* **Result:** A clean 64-bit physical pointer that it sends to the memory controller.
+---
 ## How the simulator works
 
 When you ask to map a virtual address, the code:
