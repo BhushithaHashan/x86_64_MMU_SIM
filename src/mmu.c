@@ -113,25 +113,40 @@ void* translate_vaddr(PageTable *pml4, uint64_t vaddr) {
     return (void*)(phys_frame + offset);
 }
 int main() {
-    // 1. Initialize the Root of the World (L4)
+    // Initialize the Root
     PageTable *l4_root;
     init_page_table(&l4_root);
-    printf("L4 Root allocated at: %p\n", (void*)l4_root);
+    printf("--- [MMU Simulation Started] ---\n");
+    printf("L4 Root Table Physical Address: %p\n\n", (void*)l4_root);
 
-    // 2. Pick a "User" Virtual Address
-    uint64_t vaddr = 0x00007FFFFFFFF000;
+    //Map the first virtual address
+    uint64_t vaddr1 = 0x00007FFFFFFFF000;
+    uintptr_t phys1 = add_entry(vaddr1, l4_root);
+    
+    // Store data directly into the "physical" page
+    sprintf((char*)phys1, "Kernel_Secret_Data");
+    printf("Mapping 1: 0x%lx -> %p (Data: %s)\n", vaddr1, (void*)phys1, (char*)phys1);
 
-    // 3. Map it!
-    uintptr_t phys_page = add_entry(vaddr, l4_root);
-    printf("Mapped Virtual 0x%lx to Physical %p\n", vaddr, (void*)phys_page);
+    // Map a second virtual address (Very close to the first one)
+    // This should REUSE L4, L3, and L2, only creating a new L1 entry.
+    uint64_t vaddr2 = vaddr1 + 4096; // Next page
+    uintptr_t phys2 = add_entry(vaddr2, l4_root);
+    sprintf((char*)phys2, "User_App_Data");
+    printf("Mapping 2: 0x%lx -> %p (Data: %s)\n\n", vaddr2, (void*)phys2, (char*)phys2);
 
-    // 4. Verify by writing to the page
-    char *data = (char *)phys_page;
-    data[0] = 'H';
-    data[1] = 'I';
-    data[2] = '\0';
-
-    printf("Data stored in mapped page: %s\n", data);
+    //THE ULTIMATE TEST: Translate via the MMU Walk
+    printf("--- [Simulating CPU Memory Access] ---\n");
+    
+    uint64_t test_vaddrs[] = {vaddr1, vaddr2 + 5}; // Addr 2 with an offset of 5
+    for(int i = 0; i < 2; i++) {
+        void* resolved = translate_vaddr(l4_root, test_vaddrs[i]);
+        if(resolved) {
+            printf("CPU wants 0x%lx... Translated to %p... Found Data: \"%s\"\n", 
+                    test_vaddrs[i], resolved, (char*)resolved);
+        } else {
+            printf("CPU wants 0x%lx... Translation Failed (Page Fault)!\n", test_vaddrs[i]);
+        }
+    }
 
     return 0;
 }
